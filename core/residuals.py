@@ -107,8 +107,10 @@ def pdhg_residuals(
 ) -> ResidualMetrics:
     """Residuals for PDHG.
 
-    PDHG constructs ``S = C - A^* y`` exactly, so the dual residual is the
-    squared Frobenius distance from this slack to the PSD cone.
+    PDHG constructs ``S = C - A^* y`` exactly, so the dual residual measures
+    the violation of ``S >= 0``: ``max(0, -lambda_min(S)) / (1 + ||C||_F)``,
+    as defined in Section 8 of the paper.  (Tag pdhg-sdp-v1.0 used the
+    squared Frobenius norm of the negative part of ``S`` instead.)
     """
     Xs = symmetrize(X)
     S = symmetrize(C - apply_AT(A, y)) if S is None else symmetrize(S)
@@ -122,7 +124,7 @@ def pdhg_residuals(
         rank_x, min_x = _rank_min_from_eigs(X_eigs)
     S_projection = project_psd_with_eigs(S) if S_projection is None else S_projection
     min_s = float(S_projection.eigvals[0]) if S_projection.eigvals.size else 0.0
-    dual_res = float(S_projection.negative_norm_squared / (1.0 + np.linalg.norm(C, ord="fro")))
+    dual_res = float(max(0.0, -min_s) / (1.0 + np.linalg.norm(C, ord="fro")))
     complementarity = float(np.sum(Xs * S_projection.matrix) / (1.0 + abs(primal_obj) + abs(dual_obj)))
     kkt_res = max(primal_res, dual_res, abs(rel_gap), abs(complementarity), max(0.0, -min_x))
     return ResidualMetrics(
